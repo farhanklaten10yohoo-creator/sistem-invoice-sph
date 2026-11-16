@@ -28,7 +28,9 @@ interface InvoiceData {
 
 export default function InvoicePreview({ data }: { data: InvoiceData }) {
   const handlePrint = () => {
-    window.print()
+    if (typeof window !== 'undefined') {
+      window.print()
+    }
   }
 
   const subTotal = data.items.reduce((acc, item) => acc + item.total, 0)
@@ -42,6 +44,9 @@ export default function InvoicePreview({ data }: { data: InvoiceData }) {
       })
     : null
 
+  // Cek apakah perusahaan adalah CV Shafa Marwa Ghani
+  const isShafaMarwa = data.company?.name?.toLowerCase().includes('shafa marwa')
+
   return (
     <div className="mx-auto max-w-3xl bg-white p-8 shadow-md rounded-xl print-area">
       <div className="mb-6 flex justify-end">
@@ -54,10 +59,20 @@ export default function InvoicePreview({ data }: { data: InvoiceData }) {
       </div>
 
       <div className="border border-gray-300 p-8 text-black text-sm">
+        {/* Header dengan Logo Kondisional untuk Shafa Marwa Ghani */}
         <div className="flex justify-between items-start border-b-2 border-black pb-4 mb-6">
-          <div>
-            <h1 className="text-xl font-extrabold uppercase tracking-wide">{data.company?.name}</h1>
-            <p className="text-xs uppercase text-gray-700">{data.company?.address}</p>
+          <div className="flex items-center gap-3">
+            {isShafaMarwa && (
+              <img
+                src="/logo-shafa.png" 
+                alt="Logo Shafa Marwa"
+                className="w-12 h-12 object-contain"
+              />
+            )}
+            <div>
+              <h1 className="text-xl font-extrabold uppercase tracking-wide">{data.company?.name}</h1>
+              <p className="text-xs uppercase text-gray-700">{data.company?.address}</p>
+            </div>
           </div>
           <div className="text-right">
             <h2 className="text-2xl font-black tracking-widest text-black">INVOICE</h2>
