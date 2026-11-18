@@ -1,8 +1,11 @@
 'use client'
 
+
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { X, Plus, Trash2 } from 'lucide-react'
+import SuccessBadgeModal from '@/components/SuccessBadgeModal'
+
 
 interface SphModalProps {
   companyId: string
@@ -12,6 +15,14 @@ interface SphModalProps {
   editData?: any | null
 }
 
+
+// Gaya warna (senada dengan PageTabs: ungu #6E5BFF -> biru #38C6FF)
+const INPUT_BASE =
+  'rounded-lg border border-gray-300 p-2 focus:border-[#6E5BFF] focus:outline-none focus:ring-2 focus:ring-[#6E5BFF]/20'
+const PRIMARY_BTN =
+  'rounded-lg bg-[linear-gradient(90deg,#6E5BFF,#38C6FF)] px-6 py-2 font-medium text-white shadow-md shadow-[#6E5BFF]/30 transition hover:brightness-110 disabled:opacity-50'
+
+
 export default function SphModal({ companyId, isOpen, onClose, onSuccess, editData }: SphModalProps) {
   const [sphNumber, setSphNumber] = useState('')
   const [perihal, setPerihal] = useState('')
@@ -20,9 +31,12 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
   const [clientAddress, setClientAddress] = useState('')
   const [signatory, setSignatory] = useState('Candra Eka Dharmawan')
 
+
   const [items, setItems] = useState([{ item_name: '', quantity: '' as string | number, price: '' as string | number }])
   const [savedCustomers, setSavedCustomers] = useState<{ name: string; address: string }[]>([])
   const [loading, setLoading] = useState(false)
+  const [showSuccessBadge, setShowSuccessBadge] = useState(false)
+
 
   useEffect(() => {
     if (isOpen) {
@@ -46,6 +60,7 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
     }
   }, [isOpen, editData, companyId])
 
+
   const fetchSphItems = async (sphId: string) => {
     const { data } = await supabase.from('sph_items').select('*').eq('sph_id', sphId)
     if (data && data.length > 0) {
@@ -53,28 +68,34 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
     }
   }
 
+
   const generateAutoNumber = async () => {
     const { count } = await supabase
       .from('sph')
       .select('*', { count: 'exact', head: true })
       .eq('company_id', companyId)
 
+
     const nextNumber = (count || 0) + 1
     const paddedNum = String(nextNumber).padStart(3, '0')
+
 
     const now = new Date()
     const monthNamesRoman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
     const currentMonthRoman = monthNamesRoman[now.getMonth()]
     const currentYear = now.getFullYear()
 
-    setSphNumber(`${paddedNum}/${currentMonthRoman}/SMG-IN/${currentYear}`)
+
+    setSphNumber(paddedNum + '/' + currentMonthRoman + '/SMG-IN/' + currentYear)
   }
+
 
   const fetchExistingCustomers = async () => {
     const { data } = await supabase
       .from('sph')
       .select('client_name, client_address')
       .eq('company_id', companyId)
+
 
     if (data) {
       const uniqueMap = new Map()
@@ -88,6 +109,7 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
     }
   }
 
+
   const handleCustomerSelect = (name: string) => {
     setClientName(name)
     const found = savedCustomers.find((c) => c.name === name)
@@ -96,13 +118,16 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
     }
   }
 
+
   const handleAddItem = () => {
     setItems([...items, { item_name: '', quantity: '', price: '' }])
   }
 
+
   const handleRemoveItem = (index: number) => {
     setItems(items.filter((_, i) => i !== index))
   }
+
 
   const handleItemChange = (index: number, field: string, value: any) => {
     const newItems = [...items]
@@ -110,13 +135,16 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
     setItems(newItems)
   }
 
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
+
     const { data: { user } } = await supabase.auth.getUser()
     const username = user?.email ? user.email.split('@')[0] : 'Admin'
     const nowIso = new Date().toISOString()
+
 
     if (editData) {
       const { error: updateError } = await supabase
@@ -132,13 +160,16 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
         })
         .eq('id', editData.id)
 
+
       if (updateError) {
         alert('Gagal mengupdate SPH: ' + updateError.message)
         setLoading(false)
         return
       }
 
+
       await supabase.from('sph_items').delete().eq('sph_id', editData.id)
+
 
       const sphItems = items.map((item) => {
         const qty = Number(item.quantity) || 0
@@ -152,6 +183,7 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
         }
       })
       await supabase.from('sph_items').insert(sphItems)
+
 
     } else {
       const { data: sphData, error: sphError } = await supabase
@@ -170,11 +202,13 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
         .select()
         .single()
 
+
       if (sphError || !sphData) {
         alert('Gagal menyimpan SPH: ' + sphError?.message)
         setLoading(false)
         return
       }
+
 
       const sphItems = items.map((item) => {
         const qty = Number(item.quantity) || 0
@@ -188,25 +222,38 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
         }
       })
 
+
       await supabase.from('sph_items').insert(sphItems)
     }
 
+
     setLoading(false)
-    onSuccess()
-    onClose()
+    setShowSuccessBadge(true)
+    setTimeout(() => {
+      setShowSuccessBadge(false)
+      onSuccess()
+      onClose()
+    }, 4000)
   }
+
 
   if (!isOpen) return null
 
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-xl relative my-8">
-        <div className="flex justify-between items-center pb-4 border-b mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#13131C]/50 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-xl relative my-8 overflow-hidden">
+        {/* Aksen gradasi di sisi atas */}
+        <div className="absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,#6E5BFF,#38C6FF)]" />
+
+
+        <div className="flex justify-between items-center pb-4 border-b border-[#E8E6FB] mb-4">
           <h2 className="text-lg font-bold text-gray-800">{editData ? 'Edit Surat Penawaran Harga (SPH)' : 'Buat SPH Baru'}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onClose} className="text-gray-400 hover:text-[#6E5BFF] transition">
             <X size={20} />
           </button>
         </div>
+
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="grid grid-cols-2 gap-4">
@@ -226,10 +273,11 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none"
+                className={'w-full ' + INPUT_BASE}
               />
             </div>
           </div>
+
 
           <div>
             <label className="block font-medium text-gray-700 mb-1">Perihal</label>
@@ -239,9 +287,10 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
               value={perihal}
               onChange={(e) => setPerihal(e.target.value)}
               placeholder="Contoh: Penawaran Cetak Buku & Kalender..."
-              className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none"
+              className={'w-full ' + INPUT_BASE}
             />
           </div>
+
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -253,7 +302,7 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
                 value={clientName}
                 onChange={(e) => handleCustomerSelect(e.target.value)}
                 placeholder="Ketik atau pilih customer..."
-                className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none"
+                className={'w-full ' + INPUT_BASE}
               />
               <datalist id="sph-customer-list">
                 {savedCustomers.map((c, i) => (
@@ -269,10 +318,11 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
                 value={clientAddress}
                 onChange={(e) => setClientAddress(e.target.value)}
                 placeholder="Alamat lengkap customer..."
-                className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none resize-none"
+                className={'w-full resize-none ' + INPUT_BASE}
               />
             </div>
           </div>
+
 
           <div>
             <div className="flex justify-between items-center mb-2">
@@ -280,11 +330,12 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
+                className="flex items-center gap-1 text-[#6E5BFF] hover:text-[#4B3FD6] font-medium"
               >
                 <Plus size={14} /> Tambah Barang
               </button>
             </div>
+
 
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
               {items.map((item, index) => (
@@ -295,7 +346,7 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
                     placeholder="Nama Barang"
                     value={item.item_name}
                     onChange={(e) => handleItemChange(index, 'item_name', e.target.value)}
-                    className="flex-1 rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none"
+                    className={'flex-1 ' + INPUT_BASE}
                   />
                   <input
                     type="number"
@@ -304,7 +355,7 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
                     value={item.quantity}
                     onFocus={(e) => e.target.value === '0' && handleItemChange(index, 'quantity', '')}
                     onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                    className="w-20 rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none text-center"
+                    className={'w-20 text-center ' + INPUT_BASE}
                   />
                   <input
                     type="number"
@@ -313,7 +364,7 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
                     value={item.price}
                     onFocus={(e) => e.target.value === '0' && handleItemChange(index, 'price', '')}
                     onChange={(e) => handleItemChange(index, 'price', e.target.value)}
-                    className="w-28 rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none text-right"
+                    className={'w-28 text-right ' + INPUT_BASE}
                   />
                   {items.length > 1 && (
                     <button
@@ -329,7 +380,8 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-[#E8E6FB]">
             <button
               type="button"
               onClick={onClose}
@@ -337,16 +389,16 @@ export default function SphModal({ companyId, isOpen, onClose, onSuccess, editDa
             >
               Batal
             </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-blue-600 px-6 py-2 font-medium text-white hover:bg-blue-700 transition disabled:opacity-50"
-            >
+            <button type="submit" disabled={loading} className={PRIMARY_BTN}>
               {loading ? 'Menyimpan...' : editData ? 'Simpan Perubahan' : 'Simpan SPH'}
             </button>
           </div>
         </form>
       </div>
+
+
+      {/* Pemanggilan Komponen Success Badge */}
+      <SuccessBadgeModal isOpen={showSuccessBadge} />
     </div>
   )
 }

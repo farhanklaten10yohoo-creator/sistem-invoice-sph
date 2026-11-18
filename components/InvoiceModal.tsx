@@ -1,16 +1,27 @@
 'use client'
 
+
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { X, Plus, Trash2 } from 'lucide-react'
+import SuccessBadgeModal from '@/components/SuccessBadgeModal'
+
 
 interface InvoiceModalProps {
   companyId: string
   isOpen: boolean
   onClose: () => void
   onSuccess: () => void
-  editData?: any | null // Data yang mau diedit (jika ada)
+  editData?: any | null
 }
+
+
+// Gaya warna (senada dengan PageTabs: ungu #6E5BFF -> biru #38C6FF)
+const INPUT_BASE =
+  'rounded-lg border border-gray-300 p-2 focus:border-[#6E5BFF] focus:outline-none focus:ring-2 focus:ring-[#6E5BFF]/20'
+const PRIMARY_BTN =
+  'rounded-lg bg-[linear-gradient(90deg,#6E5BFF,#38C6FF)] px-6 py-2 font-medium text-white shadow-md shadow-[#6E5BFF]/30 transition hover:brightness-110 disabled:opacity-50'
+
 
 export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, editData }: InvoiceModalProps) {
   const [invoiceNumber, setInvoiceNumber] = useState('')
@@ -20,16 +31,18 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
   const [useDp, setUseDp] = useState(false)
   const [notes, setNotes] = useState('')
   const [signatory, setSignatory] = useState('Candra Eka Dharmawan')
-  
+
+
   const [items, setItems] = useState([{ item_name: '', quantity: '' as string | number, price: '' as string | number }])
   const [savedCustomers, setSavedCustomers] = useState<{ name: string; address: string }[]>([])
   const [loading, setLoading] = useState(false)
+  const [showSuccessBadge, setShowSuccessBadge] = useState(false)
+
 
   useEffect(() => {
     if (isOpen) {
       fetchExistingCustomers()
       if (editData) {
-        // Mode Edit: Isi form dengan data yang sudah ada
         setInvoiceNumber(editData.invoice_number)
         setDate(editData.date)
         setClientName(editData.client_name)
@@ -37,11 +50,8 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
         setUseDp(editData.use_dp)
         setNotes(editData.notes || '')
         setSignatory(editData.signatory || 'Candra Eka Dharmawan')
-        
-        // Ambil item barang terkait invoice ini
         fetchInvoiceItems(editData.id)
       } else {
-        // Mode Tambah Baru
         setClientName('')
         setClientAddress('')
         setNotes('')
@@ -53,6 +63,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
     }
   }, [isOpen, editData, companyId])
 
+
   const fetchInvoiceItems = async (invoiceId: string) => {
     const { data } = await supabase.from('invoice_items').select('*').eq('invoice_id', invoiceId)
     if (data && data.length > 0) {
@@ -60,23 +71,27 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
     }
   }
 
+
   const generateAutoNumber = async () => {
     const { count } = await supabase
       .from('invoices')
       .select('*', { count: 'exact', head: true })
       .eq('company_id', companyId)
 
+
     const nextNumber = (count || 0) + 1
     const paddedNum = String(nextNumber).padStart(4, '0')
     const currentYear = new Date().getFullYear()
-    setInvoiceNumber(`INV-${currentYear}-${paddedNum}`)
+    setInvoiceNumber('INV-' + currentYear + '-' + paddedNum)
   }
+
 
   const fetchExistingCustomers = async () => {
     const { data } = await supabase
       .from('invoices')
       .select('client_name, client_address')
       .eq('company_id', companyId)
+
 
     if (data) {
       const uniqueMap = new Map()
@@ -90,6 +105,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
     }
   }
 
+
   const handleCustomerSelect = (name: string) => {
     setClientName(name)
     const found = savedCustomers.find((c) => c.name === name)
@@ -98,13 +114,16 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
     }
   }
 
+
   const handleAddItem = () => {
     setItems([...items, { item_name: '', quantity: '', price: '' }])
   }
 
+
   const handleRemoveItem = (index: number) => {
     setItems(items.filter((_, i) => i !== index))
   }
+
 
   const handleItemChange = (index: number, field: string, value: any) => {
     const newItems = [...items]
@@ -112,17 +131,18 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
     setItems(newItems)
   }
 
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
 
-    // Dapatkan username yang sedang login (mengambil dari local/session user email)
+
     const { data: { user } } = await supabase.auth.getUser()
     const username = user?.email ? user.email.split('@')[0] : 'Admin'
     const nowIso = new Date().toISOString()
 
+
     if (editData) {
-      // --- PROSES EDIT ---
       const { error: updateError } = await supabase
         .from('invoices')
         .update({
@@ -137,13 +157,14 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
         })
         .eq('id', editData.id)
 
+
       if (updateError) {
         alert('Gagal mengupdate invoice: ' + updateError.message)
         setLoading(false)
         return
       }
 
-      // Hapus item lama, lalu masukkan item baru
+
       await supabase.from('invoice_items').delete().eq('invoice_id', editData.id)
       
       const invoiceItems = items.map((item) => {
@@ -159,8 +180,8 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
       })
       await supabase.from('invoice_items').insert(invoiceItems)
 
+
     } else {
-      // --- PROSES TAMBAH BARU ---
       const { data: invData, error: invError } = await supabase
         .from('invoices')
         .insert([
@@ -178,11 +199,13 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
         .select()
         .single()
 
+
       if (invError || !invData) {
         alert('Gagal menyimpan invoice: ' + invError?.message)
         setLoading(false)
         return
       }
+
 
       const invoiceItems = items.map((item) => {
         const qty = Number(item.quantity) || 0
@@ -196,25 +219,38 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
         }
       })
 
+
       await supabase.from('invoice_items').insert(invoiceItems)
     }
 
+
     setLoading(false)
-    onSuccess()
-    onClose()
+    setShowSuccessBadge(true)
+    setTimeout(() => {
+      setShowSuccessBadge(false)
+      onSuccess()
+      onClose()
+    }, 4000)
   }
+
 
   if (!isOpen) return null
 
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-xl relative my-8">
-        <div className="flex justify-between items-center pb-4 border-b mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#13131C]/50 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-xl relative my-8 overflow-hidden">
+        {/* Aksen gradasi di sisi atas */}
+        <div className="absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,#6E5BFF,#38C6FF)]" />
+
+
+        <div className="flex justify-between items-center pb-4 border-b border-[#E8E6FB] mb-4">
           <h2 className="text-lg font-bold text-gray-800">{editData ? 'Edit Invoice' : 'Buat Invoice Baru'}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onClose} className="text-gray-400 hover:text-[#6E5BFF] transition">
             <X size={20} />
           </button>
         </div>
+
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="grid grid-cols-2 gap-4">
@@ -234,10 +270,11 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none"
+                className={'w-full ' + INPUT_BASE}
               />
             </div>
           </div>
+
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -249,7 +286,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
                 value={clientName}
                 onChange={(e) => handleCustomerSelect(e.target.value)}
                 placeholder="Ketik atau pilih customer..."
-                className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none"
+                className={'w-full ' + INPUT_BASE}
               />
               <datalist id="customer-list">
                 {savedCustomers.map((c, i) => (
@@ -265,10 +302,11 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
                 value={clientAddress}
                 onChange={(e) => setClientAddress(e.target.value)}
                 placeholder="Alamat lengkap customer..."
-                className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none resize-none"
+                className={'w-full resize-none ' + INPUT_BASE}
               />
             </div>
           </div>
+
 
           <div>
             <div className="flex justify-between items-center mb-2">
@@ -276,11 +314,12 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
               <button
                 type="button"
                 onClick={handleAddItem}
-                className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
+                className="flex items-center gap-1 text-[#6E5BFF] hover:text-[#4B3FD6] font-medium"
               >
                 <Plus size={14} /> Tambah Barang
               </button>
             </div>
+
 
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
               {items.map((item, index) => (
@@ -291,7 +330,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
                     placeholder="Nama Barang"
                     value={item.item_name}
                     onChange={(e) => handleItemChange(index, 'item_name', e.target.value)}
-                    className="flex-1 rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none"
+                    className={'flex-1 ' + INPUT_BASE}
                   />
                   <input
                     type="number"
@@ -300,7 +339,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
                     value={item.quantity}
                     onFocus={(e) => e.target.value === '0' && handleItemChange(index, 'quantity', '')}
                     onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                    className="w-20 rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none text-center"
+                    className={'w-20 text-center ' + INPUT_BASE}
                   />
                   <input
                     type="number"
@@ -309,7 +348,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
                     value={item.price}
                     onFocus={(e) => e.target.value === '0' && handleItemChange(index, 'price', '')}
                     onChange={(e) => handleItemChange(index, 'price', e.target.value)}
-                    className="w-28 rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none text-right"
+                    className={'w-28 text-right ' + INPUT_BASE}
                   />
                   {items.length > 1 && (
                     <button
@@ -325,18 +364,20 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
             </div>
           </div>
 
+
           <div className="flex items-center gap-2 pt-2">
             <input
               type="checkbox"
               id="use_dp"
               checked={useDp}
               onChange={(e) => setUseDp(e.target.checked)}
-              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 h-4 w-4"
+              className="rounded border-gray-300 accent-[#6E5BFF] h-4 w-4"
             />
             <label htmlFor="use_dp" className="font-medium text-gray-700 cursor-pointer">
               Gunakan Opsi DP 50% (Tampilkan Total DP & Kekurangan Bayar)
             </label>
           </div>
+
 
           <div>
             <label className="block font-medium text-gray-700 mb-1">Catatan Pembayaran</label>
@@ -345,11 +386,12 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contoh: Pembayaran melalui Rekening BRI..."
-              className="w-full rounded-lg border border-gray-300 p-2 focus:border-blue-500 focus:outline-none resize-none"
+              className={'w-full resize-none ' + INPUT_BASE}
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-[#E8E6FB]">
             <button
               type="button"
               onClick={onClose}
@@ -357,16 +399,16 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
             >
               Batal
             </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-blue-600 px-6 py-2 font-medium text-white hover:bg-blue-700 transition disabled:opacity-50"
-            >
+            <button type="submit" disabled={loading} className={PRIMARY_BTN}>
               {loading ? 'Menyimpan...' : editData ? 'Simpan Perubahan' : 'Simpan Invoice'}
             </button>
           </div>
         </form>
       </div>
+
+
+      {/* Pemanggilan Komponen Success Badge */}
+      <SuccessBadgeModal isOpen={showSuccessBadge} />
     </div>
   )
 }
