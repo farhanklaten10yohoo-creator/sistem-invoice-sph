@@ -204,6 +204,11 @@ function InvoiceContent() {
                       <span className="text-gray-500 text-[10px]">{inv.date}</span>
                     </div>
                     <p className="text-gray-600 truncate mb-1">{inv.client_name}</p>
+                    {Number(inv.previous_balance) > 0 && (
+                      <p className="text-[10px] font-medium text-amber-700 truncate mb-0.5">
+                        + Sisa lama: Rp {Number(inv.previous_balance).toLocaleString('id-ID')}
+                      </p>
+                    )}
                     {inv.updated_at && (
                       <p className="text-[9px] text-gray-400 italic">
                         Edited by {inv.updated_by} ({new Date(inv.updated_at).toLocaleDateString('id-ID')})

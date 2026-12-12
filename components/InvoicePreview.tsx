@@ -15,6 +15,8 @@ interface InvoiceData {
   client_address: string
   date: string
   use_dp: boolean
+  previous_balance?: number
+  previous_balance_note?: string
   notes: string
   signatory: string
   updated_at?: string
@@ -34,8 +36,11 @@ export default function InvoicePreview({ data }: { data: InvoiceData }) {
   }
 
   const subTotal = data.items.reduce((acc, item) => acc + item.total, 0)
+  const previousBalance = Math.max(0, Number(data.previous_balance) || 0)
+  const hasPreviousBalance = previousBalance > 0
+  const totalTagihan = subTotal + previousBalance
   const dpAmount = data.use_dp ? subTotal * 0.5 : 0
-  const remainingAmount = data.use_dp ? subTotal - dpAmount : 0
+  const remainingAmount = data.use_dp ? totalTagihan - dpAmount : 0
 
   const formattedUpdateDate = data.updated_at
     ? new Date(data.updated_at).toLocaleString('id-ID', {
@@ -120,11 +125,35 @@ export default function InvoicePreview({ data }: { data: InvoiceData }) {
         </table>
 
         <div className="flex justify-end mb-6">
-          <div className="w-72 border border-black text-xs">
-            <div className="flex justify-between bg-blue-600 text-white font-bold p-2">
-              <span>SUB TOTAL</span>
-              <span>Rp {subTotal.toLocaleString('id-ID')}</span>
-            </div>
+          <div className={`${hasPreviousBalance ? 'w-80' : 'w-72'} border border-black text-xs`}>
+            {hasPreviousBalance ? (
+              <>
+                <div className="flex justify-between bg-white p-2 font-semibold">
+                  <span>SUB TOTAL</span>
+                  <span>Rp {subTotal.toLocaleString('id-ID')}</span>
+                </div>
+                <div className="flex justify-between items-start gap-2 bg-orange-50 p-2 border-t border-black font-semibold">
+                  <div className="flex flex-col">
+                    <span>KEKURANGAN BAYAR SEBELUMNYA</span>
+                    {data.previous_balance_note && (
+                      <span className="text-[10px] font-normal text-gray-600">
+                        ({data.previous_balance_note})
+                      </span>
+                    )}
+                  </div>
+                  <span className="whitespace-nowrap">Rp {previousBalance.toLocaleString('id-ID')}</span>
+                </div>
+                <div className="flex justify-between bg-blue-600 text-white font-bold p-2 border-t border-black">
+                  <span>TOTAL TAGIHAN</span>
+                  <span>Rp {totalTagihan.toLocaleString('id-ID')}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex justify-between bg-blue-600 text-white font-bold p-2">
+                <span>SUB TOTAL</span>
+                <span>Rp {subTotal.toLocaleString('id-ID')}</span>
+              </div>
+            )}
             {data.use_dp && (
               <>
                 <div className="flex justify-between bg-gray-100 p-2 border-t border-black font-semibold">
