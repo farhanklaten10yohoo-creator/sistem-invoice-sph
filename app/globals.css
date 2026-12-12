@@ -1,46 +1,185 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --desk: #F4F4F1;
+  --surface: #FFFFFF;
+  --surface-subtle: #F8F8F6;
+  --obsidian: #0F172A;
+  --obsidian-track: #1E293B;
+  --ink: #0F172A;
+  --ink-secondary: #475569;
+  --royal: #1E3A8A;
+  --royal-hover: #172E6E;
+  --royal-tint: #EFF6FF;
+  --border: #CBD5E1;
+  --border-strong: #64748B;
+  --amber: #9A3412;
+  --danger: #B91C1C;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: 'Poppins', Arial, Helvetica, sans-serif;
+  --color-background: var(--desk);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: 'Poppins', Arial, Helvetica, sans-serif;
+@layer base {
+  body {
+    background: var(--desk);
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+
+  /* Pointer cursor untuk semua kontrol interaktif aktif */
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  label:has(> input[type="checkbox"], > input[type="radio"]),
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"],
+  input[type="range"],
+  input[type="color"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--royal);
+    outline-offset: 2px;
+  }
 }
 
-/* Pengaturan khusus cetak/print dokumen PDF (Invoice & SPH) */
+/* Modern Capsule Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(71, 85, 105, 0.42) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 4px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(71, 85, 105, 0.38);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(30, 58, 138, 0.72);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Tekstur meja kerja dokumen (membedakan kanvas meja dari lembar kertas A4 putih) */
+.paper-desk-surface {
+  background-color: #ECECE8;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.075) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Garis buku besar halus untuk latar halaman login */
+.ledger-login-surface {
+  background-color: #F4F4F1;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.skip-link {
+  position: absolute;
+  top: -48px;
+  left: 12px;
+  z-index: 1000;
+  background: var(--obsidian);
+  color: #FFFFFF;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @media print {
-  /* Sembunyikan semua elemen di halaman web */
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   body * {
     visibility: hidden;
   }
-  
-  /* Tampilkan hanya area preview dokumen yang memiliki kelas print-area */
-  .print-area, .print-area * {
+
+  .print-area,
+  .print-area * {
     visibility: visible;
   }
-  
+
   .print-area {
     position: absolute;
     left: 0;
     top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 0;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
     box-shadow: none !important;
+    ring: none !important;
+    transform: none !important;
+    overflow: visible !important;
   }
 
-  /* Sembunyikan tombol cetak saat proses print berlangsung */
+  .no-print,
   button {
     display: none !important;
   }

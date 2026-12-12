@@ -3,258 +3,241 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import { Lock, User, ArrowRight } from 'lucide-react'
-
-const ERROR_COLOR = '#F43F5E'
-
-// Gelombang zig-zag di tepi bawah kotak saat salah:
-// muncul sekaligus, bergerak menggelombang, tingginya mengecil halus sampai jadi garis lurus
-const ZIG_AMP = 3.5 // tinggi puncak gelombang (satuan viewBox)
-const ZIG_PERIOD = 8 // jarak antar puncak (makin kecil = makin rapat)
-const ZIG_STEP = 2 // kerapatan titik penggambaran
-const ZIG_ATTACK = 0.15 // detik: waktu membesar sampai penuh
-const ZIG_DECAY = 1.75 // detik: waktu mengecil sampai rata
-const ZIG_SPEED = 1.4 // kecepatan gelombang bergeser
-
-// Gelombang segitiga: hasil -1..1
-function tri(u: number) {
-  const f = ((u % 1) + 1) % 1
-  return f < 0.5 ? 4 * f - 1 : 3 - 4 * f
-}
-
-// Tinggi gelombang pada detik ke-t: cepat membesar, lalu mengecil halus ke nol
-function waveAmplitude(t: number) {
-  if (t <= 0) return 0
-  if (t < ZIG_ATTACK) {
-    const k = t / ZIG_ATTACK
-    return 1 - Math.pow(1 - k, 3)
-  }
-  const u = (t - ZIG_ATTACK) / ZIG_DECAY
-  if (u >= 1) return 0
-  return Math.pow(1 - u, 1.6)
-}
-
-// Bentuk garis: kedua ujungnya selalu di garis tengah, jadi menyambung mulus ke sudut kotak
-function buildWave(a: number, phase: number) {
-  let d = ''
-  for (let x = 0; x <= 200; x += ZIG_STEP) {
-    const w = Math.pow(Math.sin((Math.PI * x) / 200), 0.6)
-    const y = 5 + ZIG_AMP * a * w * tri(x / ZIG_PERIOD + phase)
-    d += (x === 0 ? 'M ' : ' L ') + x + ' ' + y.toFixed(2)
-  }
-  return d
-}
-
-// Keyframes ditulis sebagai teks biasa (tanpa backtick)
-const LOGIN_CSS = [
-  '@keyframes lgPop { 0% { transform: scale(0); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }',
-  '@keyframes lgMsg { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }',
-].join('\n')
-
-function ErrorMark() {
-  return (
-    <span
-      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[12px] font-bold leading-none text-white"
-      style={{ background: ERROR_COLOR, animation: 'lgPop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both' }}
-    >
-      !
-    </span>
-  )
-}
-
-function Zigzag() {
-  const pathRef = useRef<SVGPathElement>(null)
-  const eraserRef = useRef<HTMLSpanElement>(null)
-
-  useEffect(() => {
-    let raf = 0
-    const start = performance.now()
-    const total = ZIG_ATTACK + ZIG_DECAY
-
-    const frame = (now: number) => {
-      const t = (now - start) / 1000
-      const a = waveAmplitude(t)
-      if (pathRef.current) {
-        pathRef.current.setAttribute('d', buildWave(a, t * ZIG_SPEED))
-        pathRef.current.style.opacity = String(Math.min(1, a * 5))
-      }
-      // Penutup garis lurus ikut memudar saat gelombang hampir rata, jadi garis kembali tanpa tumpukan
-      if (eraserRef.current) eraserRef.current.style.opacity = String(Math.min(1, a / 0.3))
-      if (t < total) raf = requestAnimationFrame(frame)
-    }
-
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
-  }, [])
-
-  return (
-    <>
-      {/* Penutup: menyembunyikan garis lurus di bawah gelombang selama gelombang terlihat */}
-      <span
-        ref={eraserRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute"
-        style={{ left: 10.5, right: 10.5, bottom: -1.75, height: 2, background: '#FFF1F4', opacity: 0 }}
-      />
-      <svg
-        viewBox="0 0 200 10"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute"
-        style={{ left: 10.5, right: 10.5, bottom: -5.75, width: 'calc(100% - 21px)', height: 10 }}
-      >
-        <path
-          ref={pathRef}
-          d="M 0 5 L 200 5"
-          fill="none"
-          stroke={ERROR_COLOR}
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-          style={{ opacity: 0 }}
-        />
-      </svg>
-    </>
-  )
-}
 
 export default function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [errorKey, setErrorKey] = useState(0) // naik tiap gagal, supaya animasi diputar ulang
+  const passwordRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
+
+  // Reset state saat halaman login dipulihkan dari Next.js Activity/Router Cache
+  useEffect(() => {
+    setLoading(false)
+    const handlePageShow = () => setLoading(false)
+    window.addEventListener('pageshow', handlePageShow)
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow)
+      setLoading(false)
+      setPassword('')
+      setShowPassword(false)
+    }
+  }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
-    // Otomatis menambahkan domain di belakang username agar sesuai sistem Supabase Auth
-    const emailFormatted = username.trim().toLowerCase() + '@shafa.com'
-
-    const { error } = await supabase.auth.signInWithPassword({
-      email: emailFormatted,
-      password,
-    })
-
-    if (error) {
-      const msg = error.message.toLowerCase().includes('invalid login')
-        ? 'Username atau kata sandi salah'
-        : error.message
-      setError(msg)
-      setErrorKey((k) => k + 1)
+    const trimmedUser = username.trim().toLowerCase()
+    if (!trimmedUser || !password) {
+      setError('Masukkan username dan kata sandi terlebih dahulu.')
       setLoading(false)
-    } else {
-      router.push('/dashboard')
+      return
+    }
+
+    try {
+      // Domain internal ditambahkan otomatis agar sesuai format akun di Supabase Auth
+      const emailFormatted = trimmedUser + '@shafa.com'
+
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: emailFormatted,
+        password,
+      })
+
+      if (authError) {
+        const msg = authError.message.toLowerCase().includes('invalid login')
+          ? 'Username atau kata sandi tidak sesuai.'
+          : authError.message
+        setError(msg)
+        setLoading(false)
+        return
+      }
+
+      const { data: companies } = await supabase
+        .from('companies')
+        .select('id')
+        .order('name', { ascending: true })
+        .limit(1)
+
+      if (companies && companies.length > 0) {
+        router.replace(`/company/${companies[0].id}/invoice`)
+      } else {
+        router.replace('/dashboard')
+      }
+    } catch {
+      setError('Terjadi gangguan koneksi. Coba lagi.')
+      setLoading(false)
     }
   }
 
-  const hasError = error !== null
-  const boxBase =
-    'group relative flex items-center gap-3 rounded-xl border-[1.5px] px-4 py-2 transition-colors duration-300 '
-  const boxClass = hasError
-    ? boxBase + 'bg-[#FFF1F4]'
-    : boxBase + 'border-gray-300 bg-white focus-within:border-[#6E5BFF] focus-within:ring-4 focus-within:ring-[#6E5BFF]/15'
-  const boxStyle = hasError ? { borderColor: ERROR_COLOR } : undefined
-  const labelClass =
-    'block text-[11px] font-medium tracking-wide transition-colors ' +
-    (hasError ? '' : 'text-gray-500 group-focus-within:text-[#6E5BFF]')
-  const labelStyle = hasError ? { color: ERROR_COLOR } : undefined
-  const inputClass =
-    'w-full bg-transparent text-sm font-medium text-gray-800 outline-none placeholder:font-normal placeholder:text-gray-400'
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F6F7FF] px-4">
-      <style>{LOGIN_CSS}</style>
-
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-[#E8E6FB] bg-white p-8 shadow-xl">
-        <div className="absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,#6E5BFF,#38C6FF)]" />
-
-        <h2 className="mb-2 text-center text-2xl font-bold text-gray-800">Login Aplikasi</h2>
-        <p className="mb-6 text-center text-sm text-gray-500">Sistem Pembuatan Invoice & SPH</p>
-
-        <form onSubmit={handleLogin} className="space-y-4">
-          {/* Username */}
-          <div className={boxClass} style={boxStyle}>
-            <span className={hasError ? 'text-[#F43F5E]' : 'text-gray-400 group-focus-within:text-[#6E5BFF]'}>
-              <User size={18} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <label className={labelClass} style={labelStyle}>Username</label>
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value)
-                  if (error) setError(null)
-                }}
-                className={inputClass}
-                placeholder="Masukkan username Anda"
-              />
-            </div>
-            {hasError && <ErrorMark key={'u' + errorKey} />}
-            {hasError && <Zigzag key={'uz' + errorKey} />}
+    <div className="ledger-login-surface min-h-dvh flex items-center justify-center p-4 sm:p-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="w-full max-w-[400px] overflow-hidden rounded-2xl border border-slate-300/90 bg-white shadow-[0_20px_50px_-20px_rgba(15,23,42,0.22)]"
+      >
+        {/* Crest header gelap dengan logo center */}
+        <div className="bg-[#0F172A] px-7 pt-8 pb-7 text-center text-white">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white p-2.5 ring-4 ring-white/10">
+            <img
+              src="/logo-shafa.png"
+              alt="Logo Shafa Marwa Ghani"
+              width={48}
+              height={41}
+              fetchPriority="high"
+              className="h-auto w-11 object-contain"
+            />
           </div>
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-white">
+            Sistem Invoice &amp; SPH
+          </h1>
+          <p className="mt-1 font-mono text-[11px] font-medium tracking-wider uppercase text-[#CBD5E1]">
+            CV Shafa Marwa Ghani
+          </p>
+        </div>
 
-          {/* Kata sandi */}
-          <div>
-            <div className={boxClass} style={boxStyle}>
-              <span className={hasError ? 'text-[#F43F5E]' : 'text-gray-400 group-focus-within:text-[#6E5BFF]'}>
-                <Lock size={18} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <label className={labelClass} style={labelStyle}>Kata Sandi</label>
+        {/* Formulir kredensial */}
+        <div className="p-7">
+          {error && (
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-300 bg-[#FEF2F2] px-3.5 py-3 text-xs sm:text-sm text-[#B91C1C]"
+            >
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                className="mt-0.5 shrink-0"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 8v4m0 4h.01" strokeLinecap="round" />
+              </svg>
+              <span className="font-medium">{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4" noValidate>
+            <div>
+              <label htmlFor="login-username" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#475569]">
+                Username
+              </label>
+              <div className="relative">
+                <svg
+                  aria-hidden="true"
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#475569]"
+                >
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" strokeLinecap="round" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
                 <input
-                  type="password"
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  enterKeyHint="next"
+                  required
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value)
+                    if (error) setError(null)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      passwordRef.current?.focus()
+                    }
+                  }}
+                  aria-invalid={error ? 'true' : undefined}
+                  placeholder="Username"
+                  className="min-h-11 w-full rounded-xl border border-[#64748B] bg-[#F8F8F6] py-2.5 pl-10 pr-3.5 text-sm font-medium text-[#0F172A] placeholder:font-normal placeholder:text-[#475569] transition-colors focus:border-[#1E3A8A] focus:bg-white focus:ring-2 focus:ring-[#1E3A8A]/15"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="login-password" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#475569]">
+                Kata Sandi
+              </label>
+              <div className="relative">
+                <svg
+                  aria-hidden="true"
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#475569]"
+                >
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <input
+                  ref={passwordRef}
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  enterKeyHint="go"
                   required
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value)
                     if (error) setError(null)
                   }}
-                  className={inputClass}
+                  aria-invalid={error ? 'true' : undefined}
                   placeholder="••••••••"
+                  className="min-h-11 w-full rounded-xl border border-[#64748B] bg-[#F8F8F6] py-2.5 pl-10 pr-12 text-sm font-medium text-[#0F172A] placeholder:font-normal placeholder:text-[#475569] transition-colors focus:border-[#1E3A8A] focus:bg-white focus:ring-2 focus:ring-[#1E3A8A]/15"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-pressed={showPassword}
+                  className="absolute right-0 top-0 flex h-full min-w-11 items-center justify-center rounded-r-xl text-[#475569] transition-colors hover:text-[#0F172A]"
+                >
+                  {showPassword ? (
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                  ) : (
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  )}
+                </button>
               </div>
-              {hasError && <ErrorMark key={'p' + errorKey} />}
-              {hasError && <Zigzag key={'pz' + errorKey} />}
             </div>
 
-            {hasError && (
-              <p
-                key={'m' + errorKey}
-                className="mt-2 text-xs font-medium"
-                style={{ color: ERROR_COLOR, animation: 'lgMsg 300ms ease-out both' }}
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="min-h-12 w-full rounded-xl bg-[#0F172A] px-4 py-3 text-sm font-bold text-white transition-all hover:bg-[#1E3A8A] active:scale-[0.99] disabled:opacity-60"
               >
-                {error}
-              </p>
-            )}
-          </div>
-
-          {/* Tombol Masuk: pill gradasi, hover membesar + warna lebih tua, ditekan mengempis */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="group/btn relative w-full overflow-hidden rounded-full py-3 text-sm font-bold text-white shadow-lg shadow-[#6E5BFF]/30 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-[1.03] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
-            style={{ background: 'linear-gradient(90deg, #6E5BFF, #38C6FF)' }}
-          >
-            {/* Lapisan gradasi lebih tua, memudar masuk saat hover */}
-            <span
-              className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover/btn:opacity-100"
-              style={{ background: 'linear-gradient(90deg, #4F3FE0, #1B8FD6)' }}
-            />
-            <span className="relative z-10 inline-flex items-center justify-center gap-2">
-              {loading ? 'Memproses...' : 'Masuk'}
-              {!loading && (
-                <ArrowRight size={16} className="transition-transform duration-300 group-hover/btn:translate-x-1" />
-              )}
-            </span>
-          </button>
-        </form>
-      </div>
+                {loading ? 'Memproses...' : 'Masuk'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
     </div>
   )
 }
