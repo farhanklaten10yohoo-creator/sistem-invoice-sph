@@ -134,7 +134,7 @@ export default function InvoicePreview({ data }: { data: InvoiceData }) {
                 </div>
                 <div className="flex justify-between items-start gap-2 bg-orange-50 p-2 border-t border-black font-semibold">
                   <div className="flex flex-col">
-                    <span>KEKURANGAN BAYAR SEBELUMNYA</span>
+                    <span>KEKURANGAN BAYAR</span>
                     {data.previous_balance_note && (
                       <span className="text-[10px] font-normal text-gray-600">
                         ({data.previous_balance_note})

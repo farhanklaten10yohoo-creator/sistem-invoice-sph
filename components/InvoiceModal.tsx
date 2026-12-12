@@ -485,7 +485,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
           <div className="rounded-xl border border-[#E8E6FB] bg-[#F6F7FF]/70 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="font-bold text-gray-700">
-                Kekurangan Bayar Sebelumnya <span className="font-normal text-gray-400">(Opsional)</span>
+                Kekurangan Bayar <span className="font-normal text-gray-400">(Opsional)</span>
               </label>
               {(livePrevBalance > 0 || previousBalanceNote) && (
                 <button
@@ -580,7 +580,7 @@ export default function InvoiceModal({ companyId, isOpen, onClose, onSuccess, ed
                 <>
                   <div className="flex justify-between text-amber-700">
                     <span>
-                      Kekurangan Bayar Sebelumnya{previousBalanceNote.trim() ? ` (${previousBalanceNote.trim()})` : ''}
+                      Kekurangan Bayar{previousBalanceNote.trim() ? ` (${previousBalanceNote.trim()})` : ''}
                     </span>
                     <span className="font-semibold">Rp {livePrevBalance.toLocaleString('id-ID')}</span>
                   </div>
